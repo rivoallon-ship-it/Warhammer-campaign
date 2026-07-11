@@ -50,6 +50,7 @@ export type Database = {
           map_width: number;
           map_height: number;
           map_template: string;
+          game_mode: string;
           created_at: string;
           updated_at: string;
         };
@@ -66,6 +67,7 @@ export type Database = {
           map_width: number;
           map_height: number;
           map_template: string;
+          game_mode?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -82,6 +84,7 @@ export type Database = {
           map_width?: number;
           map_height?: number;
           map_template?: string;
+          game_mode?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -101,6 +104,8 @@ export type Database = {
           glory: number;
           dragon_recruits: number;
           giant_recruits: number;
+          manawar_class: string | null;
+          manawar_dynasty: string | null;
           is_ready: boolean;
           created_at: string;
           updated_at: string;
@@ -118,6 +123,8 @@ export type Database = {
           glory?: number;
           dragon_recruits?: number;
           giant_recruits?: number;
+          manawar_class?: string | null;
+          manawar_dynasty?: string | null;
           is_ready?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -135,6 +142,8 @@ export type Database = {
           glory?: number;
           dragon_recruits?: number;
           giant_recruits?: number;
+          manawar_class?: string | null;
+          manawar_dynasty?: string | null;
           is_ready?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -495,6 +504,258 @@ export type Database = {
         };
         Relationships: [];
       };
+      mw_campaigns: {
+        Row: {
+          campaign_id: string;
+          final_turn: number | null;
+          options: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          campaign_id: string;
+          final_turn?: number | null;
+          options?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          campaign_id?: string;
+          final_turn?: number | null;
+          options?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      mw_players: {
+        Row: {
+          campaign_player_id: string;
+          campaign_id: string;
+          final_turn_wish: number;
+          marche: number;
+          art_de_la_guerre: number;
+          fortification: number;
+          vigies: number;
+          charrois: number;
+          renseignement: number;
+          points: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          campaign_player_id: string;
+          campaign_id: string;
+          final_turn_wish?: number;
+          marche?: number;
+          art_de_la_guerre?: number;
+          fortification?: number;
+          vigies?: number;
+          charrois?: number;
+          renseignement?: number;
+          points?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          campaign_player_id?: string;
+          campaign_id?: string;
+          final_turn_wish?: number;
+          marche?: number;
+          art_de_la_guerre?: number;
+          fortification?: number;
+          vigies?: number;
+          charrois?: number;
+          renseignement?: number;
+          points?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      mw_provinces: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          territory_id: string;
+          gisement: number;
+          ressources: number;
+          habitants: number;
+          habitants_max: number;
+          fideles: number;
+          fideles_owner_campaign_player_id: string | null;
+          morts_vivants: number;
+          ateliers: number;
+          garnisons: number;
+          milices: number;
+          possession_tours: number;
+          exploration_count: number;
+          growth_bonus: number;
+          pillage_recovery: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          territory_id: string;
+          gisement?: number;
+          ressources?: number;
+          habitants?: number;
+          habitants_max?: number;
+          fideles?: number;
+          fideles_owner_campaign_player_id?: string | null;
+          morts_vivants?: number;
+          ateliers?: number;
+          garnisons?: number;
+          milices?: number;
+          possession_tours?: number;
+          exploration_count?: number;
+          growth_bonus?: number;
+          pillage_recovery?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          campaign_id?: string;
+          territory_id?: string;
+          gisement?: number;
+          ressources?: number;
+          habitants?: number;
+          habitants_max?: number;
+          fideles?: number;
+          fideles_owner_campaign_player_id?: string | null;
+          morts_vivants?: number;
+          ateliers?: number;
+          garnisons?: number;
+          milices?: number;
+          possession_tours?: number;
+          exploration_count?: number;
+          growth_bonus?: number;
+          pillage_recovery?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      mw_banners: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          banner_number: number;
+          territory_id: string;
+          owner_campaign_player_id: string | null;
+          soldats: number;
+          caravanes: number;
+          at_peace: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          banner_number: number;
+          territory_id: string;
+          owner_campaign_player_id?: string | null;
+          soldats?: number;
+          caravanes?: number;
+          at_peace?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          campaign_id?: string;
+          banner_number?: number;
+          territory_id?: string;
+          owner_campaign_player_id?: string | null;
+          soldats?: number;
+          caravanes?: number;
+          at_peace?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      mw_relics: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          relic_number: number;
+          name: string;
+          base_name: string | null;
+          adjective: string | null;
+          special_type: string | null;
+          territory_id: string | null;
+          banner_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          relic_number: number;
+          name: string;
+          base_name?: string | null;
+          adjective?: string | null;
+          special_type?: string | null;
+          territory_id?: string | null;
+          banner_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          campaign_id?: string;
+          relic_number?: number;
+          name?: string;
+          base_name?: string | null;
+          adjective?: string | null;
+          special_type?: string | null;
+          territory_id?: string | null;
+          banner_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      mw_knowledge: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          campaign_player_id: string;
+          territory_id: string;
+          territory_code: string;
+          last_seen_turn: number;
+          snapshot: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          campaign_player_id: string;
+          territory_id: string;
+          territory_code: string;
+          last_seen_turn?: number;
+          snapshot: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          campaign_id?: string;
+          campaign_player_id?: string;
+          territory_id?: string;
+          territory_code?: string;
+          last_seen_turn?: number;
+          snapshot?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -627,6 +888,17 @@ export type Database = {
       owns_campaign_player: {
         Args: { target_campaign_player_id: string };
         Returns: boolean;
+      };
+      campaign_game_mode: {
+        Args: { target_campaign_id: string };
+        Returns: string;
+      };
+      mw_finalize_launch: {
+        Args: { target_campaign_id: string };
+        Returns: {
+          success: boolean;
+          error: string | null;
+        }[];
       };
     };
     Enums: Record<string, never>;

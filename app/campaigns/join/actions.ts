@@ -26,6 +26,7 @@ export async function joinCampaignAction(formData: FormData) {
   const aosFaction = getFormValue(formData, "aosFaction");
   const color = getFormValue(formData, "color");
   const startingCapitalCode = getFormValue(formData, "startingCapitalCode");
+  const gameMode = getFormValue(formData, "gameMode");
 
   const supabase = await createClient();
   const {
@@ -42,6 +43,7 @@ export async function joinCampaignAction(formData: FormData) {
     aosFaction,
     color,
     startingCapitalCode,
+    gameMode,
   });
 
   if (error || !campaignId) {

@@ -5,6 +5,7 @@ import {
   reviewJoinRequest,
   setLobbyReadyState,
   updateLobbySettings,
+  updateManawarLobbySettings,
 } from "@/lib/campaigns/lobby-service";
 import { launchCampaign } from "@/lib/campaigns/launch-campaign";
 import { createClient } from "@/lib/supabase/server";
@@ -44,6 +45,29 @@ export async function updateLobbySettingsAction(formData: FormData) {
     aosFaction,
     color,
     startingCapitalCode,
+  });
+
+  if (error) {
+    redirectToLobby(campaignId, { error });
+  }
+
+  redirectToLobby(campaignId, { settings: "1" });
+}
+
+export async function updateManawarLobbySettingsAction(formData: FormData) {
+  const campaignId = getFormValue(formData, "campaignId");
+  const displayName = getFormValue(formData, "displayName");
+  const manawarClass = getFormValue(formData, "manawarClass");
+  const manawarDynasty = getFormValue(formData, "manawarDynasty");
+  const color = getFormValue(formData, "color");
+  const finalTurnWish = Number(getFormValue(formData, "finalTurnWish"));
+  const { supabase, user } = await getAuthenticatedUser(campaignId);
+  const { error } = await updateManawarLobbySettings(supabase, user, campaignId, {
+    displayName,
+    manawarClass,
+    manawarDynasty,
+    color,
+    finalTurnWish,
   });
 
   if (error) {

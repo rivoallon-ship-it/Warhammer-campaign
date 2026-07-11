@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ManawarCampaignPage } from "@/app/campaigns/[campaignId]/manawar-page";
 import { cancelOrderAction } from "@/app/campaigns/[campaignId]/orders/actions";
 import { CampaignChat } from "@/components/campaign/campaign-chat";
 import { CampaignCommandCenter } from "@/components/campaign/campaign-command-center";
@@ -320,6 +321,27 @@ export default async function CampaignPage({
 
   if (!user) {
     redirect(`/login?next=/campaigns/${campaignId}`);
+  }
+
+  const { data: campaignMode } = await supabase
+    .from("campaigns")
+    .select("game_mode, status")
+    .eq("id", campaignId)
+    .maybeSingle();
+
+  if (campaignMode?.game_mode === "manawar") {
+    if (campaignMode.status === "lobby") {
+      redirect(`/campaigns/${campaignId}/lobby`);
+    }
+
+    return (
+      <ManawarCampaignPage
+        supabase={supabase}
+        user={user}
+        campaignId={campaignId}
+        errorMessage={query?.error}
+      />
+    );
   }
 
   const { dashboard } = await getCampaignDashboard(supabase, campaignId, user.id);

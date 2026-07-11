@@ -16,6 +16,8 @@ function redirectWithError(message: string) {
 export async function createCampaignAction(formData: FormData) {
   const name = getFormValue(formData, "name");
   const playerCount = Number(getFormValue(formData, "playerCount"));
+  const gameModeValue = getFormValue(formData, "gameMode");
+  const gameMode = gameModeValue === "manawar" ? "manawar" : "warhammer";
 
   const supabase = await createClient();
   const {
@@ -29,6 +31,7 @@ export async function createCampaignAction(formData: FormData) {
   const { campaignId, error } = await createCampaign(supabase, user, {
     name,
     playerCount,
+    gameMode,
   });
 
   if (error || !campaignId) {

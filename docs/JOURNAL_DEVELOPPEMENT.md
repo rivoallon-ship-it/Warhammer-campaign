@@ -503,16 +503,25 @@ Pour compiler avec la configuration Supabase du projet, utiliser les variables V
 NEXT_PUBLIC_SUPABASE_URL="https://icfhmokcjkokgntrerwv.supabase.co" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_yJ-dAOAXhQsp-vlg_AVTsQ_vcwYsTJr" npm run build
 ```
 
-## Second mode de jeu « Manawar » (lot 0)
+## Second mode de jeu « Manawar » (lots 0 et 1)
 
-Un second mode de jeu médiéval fantasy est en préparation, dans l'esprit des jeux par correspondance : conquête, gestion et diplomatie entièrement résolues par le serveur, brouillard de guerre, sept classes de personnages et victoire aux points à un tour final secret.
+Un second mode de jeu médiéval fantasy est en construction, dans l'esprit des jeux par correspondance : conquête, gestion et diplomatie entièrement résolues par le serveur, brouillard de guerre, sept classes de personnages et victoire aux points à un tour final secret.
 
 - Lot 0 réalisé : spécification de game design complète dans `docs/MANAWAR_MODE_SPEC.md` (univers, lexique, carte à graphe élagué, économie, savoirs, classes, combats, phases de résolution, liste canonique des ordres, choix de conception, découpage en lots 1 à 5).
-- Le mode Warhammer existant n'est pas modifié ; le nouveau mode sera discriminé par une colonne `game_mode` sur `campaigns` (lot 1).
+- Lot 1 réalisé (socle) :
+  - colonne `game_mode` sur `campaigns` et choix du mode à la création ;
+  - schéma SQL `23_manawar_socle.sql` : tables `mw_campaigns`, `mw_players`, `mw_provinces`, `mw_banners`, `mw_relics`, `mw_knowledge`, RLS de brouillard de guerre (les joueurs ne lisent la carte qu'à travers `mw_knowledge`, jamais l'état brut), fonctions `request_join_campaign`/`get_join_campaign_details` adaptées au mode et `mw_finalize_launch` (tour final secret + connaissance initiale) ;
+  - génération de carte Manawar dans `lib/manawar/generate-manawar-map.ts` : graphe hexagonal élagué (~30 % d'adjacences supprimées en restant connexe), cités franches équilibrées par distance, failles cachées, gabarits de provinces neutres, reliques (dont les 9 grimoires et la relique fétiche de chaque classe jouée), bannières de départ et neutres — le tout déterministe par campagne et couvert par des tests Vitest ;
+  - lobby Manawar : classe, dynastie (unique), couleur et vœu secret de tour final ; adhésion sans faction ni capitale ;
+  - lancement Manawar : génération de la carte, attribution des cités franches, tour 1, finalisation SQL ;
+  - page campagne Manawar : carte en brouillard de guerre (`components/manawar/manawar-map.tsx`) avec provinces inconnues voilées, dernier état observé daté, fiche province (habitants, ateliers, ressources, bannières, reliques, routes) et tableau des dynasties.
+- Le mode Warhammer existant n'est pas modifié.
+- Compromis assumé du lot 1 : le maître de campagne conserve la lecture SQL brute des territoires (nécessaire à la génération côté client) ; à re-durcir quand la résolution passera par des fonctions SECURITY DEFINER au lot 2.
 
 ## À faire ensuite
 
-- Relire et amender `docs/MANAWAR_MODE_SPEC.md`, puis lancer le lot 1 du mode « Manawar » (socle : `game_mode`, génération de carte, schéma `mw_*`, brouillard de guerre).
+- Lancer le lot 2 du mode Manawar : saisie multi-ordres, économie (points d'ouvrage, croissance, extraction), moteur de résolution TypeScript pur avec tests, chroniques de tour, score du Roi.
+- Tester le parcours Manawar complet sur Supabase (copier `23_manawar_socle.sql`) avec plusieurs comptes.
 - Continuer le Lot 21 : responsive, confirmations et états d'erreur.
 - Ajouter éventuellement le rafraîchissement temps réel du chat via Supabase Realtime.
 - Tester un tour complet avec plusieurs vrais comptes.

@@ -20,7 +20,10 @@ type JoinCampaignCampaign = Pick<
   | "map_template"
   | "created_at"
   | "updated_at"
->;
+> & {
+  // Absent des reponses de l'ancienne fonction SQL : considerer "warhammer".
+  game_mode?: string;
+};
 
 type JoinCampaignPlayer = Pick<
   CampaignPlayerRow,
@@ -52,6 +55,7 @@ export type JoinCampaignInput = {
   aosFaction: string;
   color: string;
   startingCapitalCode: string;
+  gameMode?: string;
 };
 
 export type JoinCampaignDetails = {
@@ -302,7 +306,11 @@ export async function joinCampaign(
     return { campaignId: null, error: "Le pseudo est obligatoire." };
   }
 
-  if (!aosFaction) {
+  // En mode Manawar, la classe et la dynastie se choisissent au lobby :
+  // ni faction ni capitale a l'adhesion. La fonction SQL revalide.
+  const isManawar = input.gameMode === "manawar";
+
+  if (!isManawar && !aosFaction) {
     return { campaignId: null, error: "La faction est obligatoire." };
   }
 
@@ -310,7 +318,7 @@ export async function joinCampaign(
     return { campaignId: null, error: "Choisis une couleur." };
   }
 
-  if (!startingCapitalCode) {
+  if (!isManawar && !startingCapitalCode) {
     return { campaignId: null, error: "Choisis une capitale." };
   }
 

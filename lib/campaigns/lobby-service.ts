@@ -3,6 +3,11 @@ import {
   PLAYER_COLOR_OPTIONS,
   getColorLabel,
 } from "@/lib/campaigns/join-campaign";
+import {
+  FINAL_TURN_WISH_MAX,
+  FINAL_TURN_WISH_MIN,
+  isManawarClass,
+} from "@/lib/manawar/manawar-config";
 import { getMapConfig, isSupportedPlayerCount } from "@/lib/maps/map-configs";
 import type { Database } from "@/types/database";
 
@@ -17,6 +22,14 @@ export type LobbySettingsInput = {
   startingCapitalCode: string;
 };
 
+export type ManawarLobbySettingsInput = {
+  displayName: string;
+  manawarClass: string;
+  manawarDynasty: string;
+  color: string;
+  finalTurnWish: number;
+};
+
 export type LobbyLaunchChecks = {
   canLaunch: boolean;
   blockers: string[];
@@ -28,6 +41,7 @@ export type LobbyData = {
   activePlayers: CampaignPlayerRow[];
   pendingPlayers: CampaignPlayerRow[];
   currentPlayer: CampaignPlayerRow | null;
+  currentPlayerFinalTurnWish: number | null;
   isGameMaster: boolean;
   canDeleteCampaign: boolean;
   colorOptions: { label: string; value: string }[];
@@ -53,7 +67,19 @@ function getCampaignCapitalSlots(campaign: CampaignRow) {
   return [...getMapConfig(campaign.player_count).capitalSlots] as string[];
 }
 
-function hasCompleteLobbySettings(player: CampaignPlayerRow) {
+function hasCompleteLobbySettings(
+  campaign: CampaignRow,
+  player: CampaignPlayerRow,
+) {
+  if (campaign.game_mode === "manawar") {
+    return Boolean(
+      player.display_name.trim() &&
+        player.manawar_class?.trim() &&
+        player.manawar_dynasty?.trim() &&
+        player.color?.trim(),
+    );
+  }
+
   return Boolean(
     player.display_name.trim() &&
       player.aos_faction?.trim() &&
@@ -159,7 +185,7 @@ function getLobbyLaunchChecks(
   }
 
   const incompletePlayers = activePlayers.filter(
-    (player) => !hasCompleteLobbySettings(player),
+    (player) => !hasCompleteLobbySettings(campaign, player),
   );
 
   if (incompletePlayers.length) {
@@ -193,15 +219,28 @@ function getLobbyLaunchChecks(
     );
   }
 
-  const duplicateCapitals = getDuplicateValues(
-    activePlayers
-      .map((player) => player.starting_capital_code)
-      .filter((capital): capital is string => Boolean(capital))
-      .map(normalizeCapital),
-  );
+  if (campaign.game_mode === "manawar") {
+    const duplicateDynasties = getDuplicateValues(
+      activePlayers
+        .map((player) => player.manawar_dynasty)
+        .filter((dynasty): dynasty is string => Boolean(dynasty))
+        .map((dynasty) => normalizeText(dynasty).toLowerCase()),
+    );
 
-  if (duplicateCapitals.length) {
-    blockers.push(`Capitale en doublon : ${duplicateCapitals.join(", ")}.`);
+    if (duplicateDynasties.length) {
+      blockers.push(`Dynastie en doublon : ${duplicateDynasties.join(", ")}.`);
+    }
+  } else {
+    const duplicateCapitals = getDuplicateValues(
+      activePlayers
+        .map((player) => player.starting_capital_code)
+        .filter((capital): capital is string => Boolean(capital))
+        .map(normalizeCapital),
+    );
+
+    if (duplicateCapitals.length) {
+      blockers.push(`Capitale en doublon : ${duplicateCapitals.join(", ")}.`);
+    }
   }
 
   return {
@@ -304,6 +343,18 @@ export async function getLobbyData(
   );
   const canDeleteCampaign = campaign.owner_user_id === userId;
 
+  let currentPlayerFinalTurnWish: number | null = null;
+
+  if (campaign.game_mode === "manawar" && currentPlayer) {
+    const { data: manawarPlayer } = await supabase
+      .from("mw_players")
+      .select("final_turn_wish")
+      .eq("campaign_player_id", currentPlayer.id)
+      .maybeSingle();
+
+    currentPlayerFinalTurnWish = manawarPlayer?.final_turn_wish ?? null;
+  }
+
   return {
     lobby: {
       campaign,
@@ -311,10 +362,14 @@ export async function getLobbyData(
       activePlayers,
       pendingPlayers,
       currentPlayer,
+      currentPlayerFinalTurnWish,
       isGameMaster,
       canDeleteCampaign,
       colorOptions: getColorOptions(lobbyPlayers, currentPlayer?.id),
-      capitalOptions: getCapitalOptions(campaign, lobbyPlayers, currentPlayer?.id),
+      capitalOptions:
+        campaign.game_mode === "manawar"
+          ? []
+          : getCapitalOptions(campaign, lobbyPlayers, currentPlayer?.id),
       launchChecks: getLobbyLaunchChecks(campaign, activePlayers),
     } satisfies LobbyData,
     error: null,
@@ -335,6 +390,10 @@ export async function updateLobbySettings(
 
   if (!lobby.currentPlayer) {
     return { error: "Tu ne fais pas partie de cette campagne." };
+  }
+
+  if (lobby.campaign.game_mode === "manawar") {
+    return { error: "Cette campagne utilise les réglages Manawar." };
   }
 
   const { settings, error: validationError } = validateSettings(
@@ -364,6 +423,114 @@ export async function updateLobbySettings(
   return { error: null };
 }
 
+export async function updateManawarLobbySettings(
+  supabase: SupabaseClient<Database>,
+  user: User,
+  campaignId: string,
+  input: ManawarLobbySettingsInput,
+) {
+  const { lobby, error } = await getLobbyData(supabase, campaignId, user.id);
+
+  if (error || !lobby) {
+    return { error: error ?? "Lobby introuvable." };
+  }
+
+  if (!lobby.currentPlayer) {
+    return { error: "Tu ne fais pas partie de cette campagne." };
+  }
+
+  if (lobby.campaign.game_mode !== "manawar") {
+    return { error: "Cette campagne n'est pas une campagne Manawar." };
+  }
+
+  if (lobby.campaign.status !== "lobby") {
+    return { error: "Cette campagne n'est plus en lobby." };
+  }
+
+  const displayName = normalizeText(input.displayName);
+  const manawarDynasty = normalizeText(input.manawarDynasty);
+  const color = input.color.trim();
+  const knownColor = PLAYER_COLOR_OPTIONS.find(
+    (option) => normalizeColor(option.value) === normalizeColor(color),
+  );
+
+  if (!displayName) {
+    return { error: "Le pseudo est obligatoire." };
+  }
+
+  if (!isManawarClass(input.manawarClass)) {
+    return { error: "Choisis une classe de personnage." };
+  }
+
+  if (!manawarDynasty) {
+    return { error: "Le nom de dynastie est obligatoire." };
+  }
+
+  if (
+    lobby.players.some(
+      (player) =>
+        player.id !== lobby.currentPlayer?.id &&
+        ["pending", "active"].includes(player.status) &&
+        player.manawar_dynasty &&
+        normalizeText(player.manawar_dynasty).toLowerCase() ===
+          manawarDynasty.toLowerCase(),
+    )
+  ) {
+    return { error: "Ce nom de dynastie est déjà pris." };
+  }
+
+  if (!knownColor) {
+    return { error: "Choisis une couleur disponible." };
+  }
+
+  if (isColorUsedByAnotherPlayer(lobby.players, knownColor.value, lobby.currentPlayer.id)) {
+    return { error: "Cette couleur est déjà prise." };
+  }
+
+  if (
+    !Number.isInteger(input.finalTurnWish) ||
+    input.finalTurnWish < FINAL_TURN_WISH_MIN ||
+    input.finalTurnWish > FINAL_TURN_WISH_MAX
+  ) {
+    return {
+      error: `Le vœu de tour final doit être compris entre ${FINAL_TURN_WISH_MIN} et ${FINAL_TURN_WISH_MAX}.`,
+    };
+  }
+
+  const { error: updateError } = await supabase
+    .from("campaign_players")
+    .update({
+      display_name: displayName,
+      manawar_class: input.manawarClass,
+      manawar_dynasty: manawarDynasty,
+      color: knownColor.value,
+    })
+    .eq("id", lobby.currentPlayer.id);
+
+  if (updateError) {
+    if (updateError.code === "23505") {
+      return { error: "Cette couleur est déjà prise." };
+    }
+
+    return { error: "Impossible d'enregistrer tes réglages." };
+  }
+
+  const { error: wishError } = await supabase.from("mw_players").upsert(
+    {
+      campaign_player_id: lobby.currentPlayer.id,
+      campaign_id: lobby.campaign.id,
+      final_turn_wish: input.finalTurnWish,
+    },
+    { onConflict: "campaign_player_id" },
+  );
+
+  if (wishError) {
+    return { error: "Impossible d'enregistrer ton vœu de tour final." };
+  }
+
+  return { error: null };
+}
+
 export async function setLobbyReadyState(
   supabase: SupabaseClient<Database>,
   user: User,
@@ -386,8 +553,13 @@ export async function setLobbyReadyState(
     };
   }
 
-  if (isReady && !hasCompleteLobbySettings(lobby.currentPlayer)) {
-    return { error: "Complète ton pseudo, ta faction, ta couleur et ta capitale." };
+  if (isReady && !hasCompleteLobbySettings(lobby.campaign, lobby.currentPlayer)) {
+    return {
+      error:
+        lobby.campaign.game_mode === "manawar"
+          ? "Complète ton pseudo, ta classe, ta dynastie et ta couleur."
+          : "Complète ton pseudo, ta faction, ta couleur et ta capitale.",
+    };
   }
 
   const { error: updateError } = await supabase
@@ -444,7 +616,7 @@ export async function reviewJoinRequest(
     return { error: "Toutes les places actives sont déjà occupées." };
   }
 
-  if (!hasCompleteLobbySettings(targetPlayer)) {
+  if (!hasCompleteLobbySettings(lobby.campaign, targetPlayer)) {
     return { error: "Ce joueur doit compléter ses réglages avant validation." };
   }
 

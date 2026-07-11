@@ -14,7 +14,8 @@ import {
   Select,
   buttonVariants,
 } from "@/components/ui";
-import { MAP_CONFIGS, type PlayerCount } from "@/lib/maps/map-configs";
+import { MANAWAR_MAP_CONFIGS } from "@/lib/manawar/manawar-config";
+import { MAP_CONFIGS } from "@/lib/maps/map-configs";
 import { createClient } from "@/lib/supabase/server";
 
 type NewCampaignPageProps = {
@@ -23,27 +24,56 @@ type NewCampaignPageProps = {
   }>;
 };
 
-const playerOptions = Object.entries(MAP_CONFIGS).map(([playerCount, config]) => ({
-  label: `${playerCount} joueurs - carte hex ${config.width} x ${config.height} (${config.width * config.height} territoires)`,
+const playerOptions = Object.keys(MAP_CONFIGS).map((playerCount) => ({
+  label: `${playerCount} joueurs`,
   value: playerCount,
 }));
 
-function MapPreview({ playerCount }: { playerCount: PlayerCount }) {
-  const config = MAP_CONFIGS[playerCount];
+const gameModeOptions = [
+  {
+    label: "Warhammer Age of Sigmar — campagne de batailles sur table",
+    value: "warhammer",
+  },
+  {
+    label: "Manawar — conquête, gestion et diplomatie (jeu complet en ligne)",
+    value: "manawar",
+  },
+];
 
+function ModePreview() {
   return (
-    <div className="fantasy-stat p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-[#f3ead7]">
-            Carte hexagonale {config.width} x {config.height}
-          </p>
-          <p className="fantasy-muted mt-1 text-sm">
-            {config.width * config.height} territoires, capitales proposées :{" "}
-            {config.capitalSlots.join(", ")}
-          </p>
+    <div className="grid gap-3">
+      <div className="fantasy-stat p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-[#f3ead7]">
+              Warhammer Age of Sigmar
+            </p>
+            <p className="fantasy-muted mt-1 text-sm">
+              La couche de campagne : carte visible de tous, un ordre secret
+              par tour, batailles jouées sur table et saisies par le maître.
+              Cartes de {MAP_CONFIGS[2].width * MAP_CONFIGS[2].height} à{" "}
+              {MAP_CONFIGS[6].width * MAP_CONFIGS[6].height} territoires.
+            </p>
+          </div>
+          <Badge variant="neutral">warhammer</Badge>
         </div>
-        <Badge variant="neutral">{config.template}</Badge>
+      </div>
+      <div className="fantasy-stat p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-[#f3ead7]">Manawar</p>
+            <p className="fantasy-muted mt-1 text-sm">
+              Un royaume déchu à reconquérir : brouillard de guerre, sept
+              classes de personnages, économie, diplomatie et résolution
+              automatique des tours. Cartes de{" "}
+              {MANAWAR_MAP_CONFIGS[2].width * MANAWAR_MAP_CONFIGS[2].height} à{" "}
+              {MANAWAR_MAP_CONFIGS[6].width * MANAWAR_MAP_CONFIGS[6].height}{" "}
+              provinces, dont des failles cachées.
+            </p>
+          </div>
+          <Badge variant="neutral">manawar</Badge>
+        </div>
       </div>
     </div>
   );
@@ -68,17 +98,16 @@ export default async function NewCampaignPage({
         <PageHeader
           eyebrow="Campagne"
           title="Créer une campagne"
-          description="Choisis le format de campagne. Les nouvelles cartes utilisent des territoires hexagonaux plus vastes."
+          description="Choisis le mode de jeu et le nombre de joueurs. La carte est générée automatiquement au lancement."
         />
         <Card className="mt-8">
           <CardHeader>
             <Badge variant="lobby" className="mb-4 w-fit">
-              Campagne ouverte
+              Nouvelle campagne
             </Badge>
             <CardTitle>Paramètres de départ</CardTitle>
             <CardDescription>
-              Les campagnes n’ont pas de fin automatique. L’affichage restera
-              au format Saison 1 — Tour X.
+              Le mode de jeu ne pourra plus être changé après la création.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -95,17 +124,20 @@ export default async function NewCampaignPage({
                 required
               />
               <Select
+                label="Mode de jeu"
+                name="gameMode"
+                defaultValue="warhammer"
+                options={gameModeOptions}
+                required
+              />
+              <Select
                 label="Nombre de joueurs"
                 name="playerCount"
                 defaultValue="2"
                 options={playerOptions}
                 required
               />
-              <div className="grid gap-3">
-                {([2, 3, 4, 5, 6] as const).map((playerCount) => (
-                  <MapPreview key={playerCount} playerCount={playerCount} />
-                ))}
-              </div>
+              <ModePreview />
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Button type="submit">Créer la campagne</Button>
                 <Link

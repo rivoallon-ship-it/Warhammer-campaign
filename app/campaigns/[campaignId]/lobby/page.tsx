@@ -5,6 +5,7 @@ import {
   reviewJoinRequestAction,
   setLobbyReadyStateAction,
   updateLobbySettingsAction,
+  updateManawarLobbySettingsAction,
 } from "@/app/campaigns/[campaignId]/lobby/actions";
 import { DeleteCampaignForm } from "@/components/campaign/delete-campaign-form";
 import { InviteCodeCopy } from "@/components/campaign/invite-code-copy";
@@ -26,6 +27,13 @@ import {
   type CampaignPlayerRow,
   getLobbyData,
 } from "@/lib/campaigns/lobby-service";
+import {
+  FINAL_TURN_WISH_DEFAULT,
+  FINAL_TURN_WISH_MAX,
+  FINAL_TURN_WISH_MIN,
+  MANAWAR_CLASSES,
+  getManawarClassLabel,
+} from "@/lib/manawar/manawar-config";
 import { createClient } from "@/lib/supabase/server";
 
 type LobbyPageProps = {
@@ -87,7 +95,13 @@ function ColorSwatch({ color }: { color: string }) {
   );
 }
 
-function PlayerSummary({ player }: { player: CampaignPlayerRow }) {
+function PlayerSummary({
+  player,
+  isManawar,
+}: {
+  player: CampaignPlayerRow;
+  isManawar: boolean;
+}) {
   return (
     <div className="fantasy-stat flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
       <div>
@@ -98,7 +112,11 @@ function PlayerSummary({ player }: { player: CampaignPlayerRow }) {
           </Badge>
         </div>
         <p className="fantasy-muted mt-1 text-sm">
-          {player.aos_faction?.trim() || "Faction à renseigner"}
+          {isManawar
+            ? player.manawar_dynasty?.trim()
+              ? `Dynastie ${player.manawar_dynasty}`
+              : "Dynastie à renseigner"
+            : player.aos_faction?.trim() || "Faction à renseigner"}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -110,7 +128,15 @@ function PlayerSummary({ player }: { player: CampaignPlayerRow }) {
         ) : (
           <Badge variant="danger">Couleur manquante</Badge>
         )}
-        {player.starting_capital_code ? (
+        {isManawar ? (
+          player.manawar_class ? (
+            <Badge variant="neutral">
+              {getManawarClassLabel(player.manawar_class)}
+            </Badge>
+          ) : (
+            <Badge variant="danger">Classe manquante</Badge>
+          )
+        ) : player.starting_capital_code ? (
           <Badge variant="neutral">{player.starting_capital_code}</Badge>
         ) : (
           <Badge variant="danger">Capitale manquante</Badge>
@@ -145,12 +171,17 @@ export default async function LobbyPage({ params, searchParams }: LobbyPageProps
     notFound();
   }
 
+  const isManawar = lobby.campaign.game_mode === "manawar";
   const colorOptions = lobby.colorOptions.length
     ? lobby.colorOptions
     : [{ label: "Aucune couleur disponible", value: "" }];
   const capitalOptions = lobby.capitalOptions.length
     ? lobby.capitalOptions
     : [{ label: "Aucune capitale disponible", value: "" }];
+  const classOptions = MANAWAR_CLASSES.map((option) => ({
+    label: `${option.label} — ${option.description}`,
+    value: option.value,
+  }));
   const currentPlayer = lobby.currentPlayer;
   const canEditSettings = Boolean(currentPlayer && lobby.campaign.status === "lobby");
   const canToggleReady = Boolean(
@@ -161,9 +192,13 @@ export default async function LobbyPage({ params, searchParams }: LobbyPageProps
     <main className="campaign-fantasy-shell min-h-screen px-6 py-10 text-[#f3ead7]">
       <div className="campaign-fantasy-content mx-auto max-w-6xl">
         <PageHeader
-          eyebrow="Lobby"
+          eyebrow={isManawar ? "Lobby — Manawar" : "Lobby"}
           title={lobby.campaign.name}
-          description="Valide les joueurs, complète les factions, couleurs et capitales, puis prépare le lancement."
+          description={
+            isManawar
+              ? "Valide les joueurs, choisis ta classe, ta dynastie et ton vœu de tour final, puis prépare le lancement."
+              : "Valide les joueurs, complète les factions, couleurs et capitales, puis prépare le lancement."
+          }
         />
 
         {feedback ? (
@@ -294,13 +329,18 @@ export default async function LobbyPage({ params, searchParams }: LobbyPageProps
               <CardHeader>
                 <CardTitle>Joueurs actifs</CardTitle>
                 <CardDescription>
-                  Chaque joueur actif doit avoir une faction, une couleur, une
-                  capitale et le statut prêt.
+                  {isManawar
+                    ? "Chaque joueur actif doit avoir une classe, une dynastie, une couleur et le statut prêt."
+                    : "Chaque joueur actif doit avoir une faction, une couleur, une capitale et le statut prêt."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {lobby.activePlayers.map((player) => (
-                  <PlayerSummary key={player.id} player={player} />
+                  <PlayerSummary
+                    key={player.id}
+                    player={player}
+                    isManawar={isManawar}
+                  />
                 ))}
               </CardContent>
             </Card>
@@ -321,7 +361,7 @@ export default async function LobbyPage({ params, searchParams }: LobbyPageProps
                       className="fantasy-stat p-4"
                     >
                       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                        <PlayerSummary player={player} />
+                        <PlayerSummary player={player} isManawar={isManawar} />
                         {lobby.isGameMaster ? (
                           <div className="flex gap-2 sm:flex-col">
                             <form action={reviewJoinRequestAction}>
@@ -380,6 +420,78 @@ export default async function LobbyPage({ params, searchParams }: LobbyPageProps
               <CardContent className="space-y-5">
                 {currentPlayer ? (
                   <>
+                    {isManawar ? (
+                      <form
+                        action={updateManawarLobbySettingsAction}
+                        className="space-y-4"
+                      >
+                        <input
+                          type="hidden"
+                          name="campaignId"
+                          value={lobby.campaign.id}
+                        />
+                        <Input
+                          label="Pseudo dans la campagne"
+                          name="displayName"
+                          required
+                          disabled={!canEditSettings}
+                          defaultValue={currentPlayer.display_name}
+                        />
+                        <Select
+                          label="Classe de personnage"
+                          name="manawarClass"
+                          required
+                          disabled={!canEditSettings}
+                          defaultValue={
+                            currentPlayer.manawar_class ?? classOptions[0]?.value
+                          }
+                          options={classOptions}
+                        />
+                        <Input
+                          label="Nom de dynastie"
+                          name="manawarDynasty"
+                          required
+                          disabled={!canEditSettings}
+                          defaultValue={currentPlayer.manawar_dynasty ?? ""}
+                          placeholder="Ex. Maison Corvelane"
+                        />
+                        <Select
+                          label="Couleur"
+                          name="color"
+                          required
+                          disabled={!canEditSettings}
+                          defaultValue={
+                            currentPlayer.color ?? colorOptions[0]?.value
+                          }
+                          options={colorOptions}
+                        />
+                        <Input
+                          label={`Vœu de tour final (${FINAL_TURN_WISH_MIN} à ${FINAL_TURN_WISH_MAX}, gardé secret)`}
+                          name="finalTurnWish"
+                          type="number"
+                          min={FINAL_TURN_WISH_MIN}
+                          max={FINAL_TURN_WISH_MAX}
+                          required
+                          disabled={!canEditSettings}
+                          defaultValue={`${
+                            lobby.currentPlayerFinalTurnWish ??
+                            FINAL_TURN_WISH_DEFAULT
+                          }`}
+                        />
+                        <p className="fantasy-muted text-xs">
+                          Le tour final de la partie sera la moyenne des vœux de
+                          tous les joueurs. Personne ne la connaîtra.
+                        </p>
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          className="w-full"
+                          disabled={!canEditSettings}
+                        >
+                          Enregistrer mes réglages
+                        </Button>
+                      </form>
+                    ) : (
                     <form action={updateLobbySettingsAction} className="space-y-4">
                       <input
                         type="hidden"
@@ -429,6 +541,7 @@ export default async function LobbyPage({ params, searchParams }: LobbyPageProps
                         Enregistrer mes réglages
                       </Button>
                     </form>
+                    )}
 
                     <form action={setLobbyReadyStateAction}>
                       <input

@@ -1,6 +1,7 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getLobbyData } from "@/lib/campaigns/lobby-service";
 import { getArmyBasePoints } from "@/lib/campaigns/turns";
+import { generateManawarMap } from "@/lib/manawar/generate-manawar-map";
 import { generateMap } from "@/lib/maps/generate-map";
 import type { Database } from "@/types/database";
 
@@ -9,6 +10,7 @@ type CampaignTurnRow = Database["public"]["Tables"]["campaign_turns"]["Row"];
 async function getOrCreateFirstTurn(
   supabase: SupabaseClient<Database>,
   campaignId: string,
+  armyBasePoints: number,
 ) {
   const { data: existingTurn, error: selectError } = await supabase
     .from("campaign_turns")
@@ -32,7 +34,7 @@ async function getOrCreateFirstTurn(
       season_number: 1,
       turn_number: 1,
       phase: "orders",
-      army_base_points: getArmyBasePoints(1),
+      army_base_points: armyBasePoints,
     })
     .select("*")
     .single();
@@ -50,13 +52,17 @@ async function logCampaignLaunch(
   campaignId: string,
   turn: CampaignTurnRow,
   territoryCount: number,
+  gameMode: string,
 ) {
   await supabase.from("campaign_logs").insert({
     campaign_id: campaignId,
     turn_id: turn.id,
     type: "campaign_launched",
     title: "Campagne lancée",
-    description: `La campagne commence avec ${territoryCount} territoires et ${turn.army_base_points} points d'armée.`,
+    description:
+      gameMode === "manawar"
+        ? `Les chroniques de Manawar s'ouvrent sur ${territoryCount} provinces.`
+        : `La campagne commence avec ${territoryCount} territoires et ${turn.army_base_points} points d'armée.`,
     created_by_user_id: user.id,
   });
 }
@@ -86,7 +92,10 @@ export async function launchCampaign(
     };
   }
 
-  const mapResult = await generateMap(supabase, campaignId);
+  const isManawar = lobby.campaign.game_mode === "manawar";
+  const mapResult = isManawar
+    ? await generateManawarMap(supabase, campaignId)
+    : await generateMap(supabase, campaignId);
 
   if (mapResult.error) {
     return { error: mapResult.error };
@@ -95,6 +104,7 @@ export async function launchCampaign(
   const { turn, error: turnError } = await getOrCreateFirstTurn(
     supabase,
     campaignId,
+    isManawar ? 0 : getArmyBasePoints(1),
   );
 
   if (turnError || !turn) {
@@ -115,12 +125,36 @@ export async function launchCampaign(
     return { error: "Impossible d'activer la campagne." };
   }
 
+  if (isManawar) {
+    const { data: finalizeData, error: finalizeError } = await supabase.rpc(
+      "mw_finalize_launch",
+      { target_campaign_id: campaignId },
+    );
+
+    if (finalizeError) {
+      return {
+        error:
+          "La fonction SQL du mode Manawar n'est pas encore installée dans Supabase.",
+      };
+    }
+
+    const finalizeResult = finalizeData?.[0];
+
+    if (!finalizeResult?.success) {
+      return {
+        error:
+          finalizeResult?.error ?? "Impossible de finaliser le lancement Manawar.",
+      };
+    }
+  }
+
   await logCampaignLaunch(
     supabase,
     user,
     campaignId,
     turn,
     mapResult.territoryCount,
+    lobby.campaign.game_mode,
   );
 
   return { error: null };

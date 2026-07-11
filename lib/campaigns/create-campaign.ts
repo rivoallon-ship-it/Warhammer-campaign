@@ -1,8 +1,13 @@
 import { randomInt } from "node:crypto";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { ensureProfile } from "@/lib/profiles/profile-service";
+import {
+  getManawarMapConfig,
+  isManawarPlayerCount,
+} from "@/lib/manawar/manawar-config";
 import { getMapConfig, isSupportedPlayerCount } from "@/lib/maps/map-configs";
 import type { Database } from "@/types/database";
+import type { GameMode } from "@/types/manawar";
 
 const INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_INVITE_CODE_ATTEMPTS = 8;
@@ -10,7 +15,20 @@ const MAX_INVITE_CODE_ATTEMPTS = 8;
 type CreateCampaignInput = {
   name: string;
   playerCount: number;
+  gameMode: GameMode;
 };
+
+function getModeMapConfig(gameMode: GameMode, playerCount: number) {
+  if (gameMode === "manawar") {
+    if (!isManawarPlayerCount(playerCount)) return null;
+
+    return getManawarMapConfig(playerCount);
+  }
+
+  if (!isSupportedPlayerCount(playerCount)) return null;
+
+  return getMapConfig(playerCount);
+}
 
 function generateInviteCode() {
   return Array.from({ length: 6 })
@@ -40,14 +58,19 @@ export async function createCampaign(
     return { campaignId: null, error: "Le nom de campagne est obligatoire." };
   }
 
-  if (!isSupportedPlayerCount(input.playerCount)) {
+  if (input.gameMode !== "warhammer" && input.gameMode !== "manawar") {
+    return { campaignId: null, error: "Mode de jeu inconnu." };
+  }
+
+  const mapConfig = getModeMapConfig(input.gameMode, input.playerCount);
+
+  if (!mapConfig) {
     return {
       campaignId: null,
       error: "Une campagne doit accepter entre 2 et 6 joueurs.",
     };
   }
 
-  const mapConfig = getMapConfig(input.playerCount);
   const profile = await ensureProfile(supabase, user);
   const displayName = getDisplayName(user, profile?.display_name);
 
@@ -63,6 +86,7 @@ export async function createCampaign(
         map_width: mapConfig.width,
         map_height: mapConfig.height,
         map_template: mapConfig.template,
+        game_mode: input.gameMode,
       })
       .select("*")
       .single();

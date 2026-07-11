@@ -67,13 +67,14 @@ export default async function JoinCampaignPage({
     ? await getJoinCampaignDetails(supabase, inviteCode)
     : null;
   const campaign = details?.campaign ?? null;
+  const isManawar = campaign?.game_mode === "manawar";
   const pageError = params?.error ?? details?.error ?? null;
   const canRequest =
     Boolean(details?.campaign) &&
     !details?.error &&
     !details?.currentPlayer &&
     Boolean(details?.availableColors.length) &&
-    Boolean(details?.availableCapitals.length);
+    (isManawar || Boolean(details?.availableCapitals.length));
 
   return (
     <main className="campaign-fantasy-shell min-h-screen px-6 py-10 text-[#f3ead7]">
@@ -183,9 +184,11 @@ export default async function JoinCampaignPage({
                               <p className="font-semibold text-[#f3ead7]">
                                 {player.display_name}
                               </p>
-                              <p className="fantasy-muted mt-1 text-sm">
-                                {player.aos_faction ?? "Faction à renseigner"}
-                              </p>
+                              {!isManawar ? (
+                                <p className="fantasy-muted mt-1 text-sm">
+                                  {player.aos_faction ?? "Faction à renseigner"}
+                                </p>
+                              ) : null}
                             </div>
                             <div className="flex flex-wrap gap-2">
                               {player.color ? (
@@ -227,18 +230,25 @@ export default async function JoinCampaignPage({
                         name="inviteCode"
                         value={details.inviteCode}
                       />
+                      <input
+                        type="hidden"
+                        name="gameMode"
+                        value={campaign.game_mode ?? "warhammer"}
+                      />
                       <Input
                         label="Pseudo dans la campagne"
                         name="displayName"
                         required
                         defaultValue={defaultDisplayName}
                       />
-                      <Input
-                        label="Faction AoS"
-                        name="aosFaction"
-                        required
-                        placeholder="Ex. Stormcast Eternals, Orruk Warclans..."
-                      />
+                      {!isManawar ? (
+                        <Input
+                          label="Faction AoS"
+                          name="aosFaction"
+                          required
+                          placeholder="Ex. Stormcast Eternals, Orruk Warclans..."
+                        />
+                      ) : null}
                       <Select
                         label="Couleur"
                         name="color"
@@ -248,18 +258,25 @@ export default async function JoinCampaignPage({
                           value: option.value,
                         }))}
                       />
-                      <Select
-                        label="Capitale souhaitée"
-                        name="startingCapitalCode"
-                        required
-                        options={details.availableCapitals.map((capital) => ({
-                          label: capital,
-                          value: capital,
-                        }))}
-                      />
+                      {!isManawar ? (
+                        <Select
+                          label="Capitale souhaitée"
+                          name="startingCapitalCode"
+                          required
+                          options={details.availableCapitals.map((capital) => ({
+                            label: capital,
+                            value: capital,
+                          }))}
+                        />
+                      ) : (
+                        <p className="fantasy-muted text-sm">
+                          Tu choisiras ta classe, ta dynastie et ton vœu de tour
+                          final dans le lobby, une fois ta demande acceptée.
+                        </p>
+                      )}
 
                       {details.unavailableColors.length ||
-                      details.unavailableCapitals.length ? (
+                      (!isManawar && details.unavailableCapitals.length) ? (
                         <div className="fantasy-alert p-3 text-sm">
                           {details.unavailableColors.length ? (
                             <p>
@@ -269,7 +286,7 @@ export default async function JoinCampaignPage({
                                 .join(", ")}
                             </p>
                           ) : null}
-                          {details.unavailableCapitals.length ? (
+                          {!isManawar && details.unavailableCapitals.length ? (
                             <p>
                               Capitales déjà prises :{" "}
                               {details.unavailableCapitals.join(", ")}

@@ -28,6 +28,7 @@ Chaque fichier est volontairement limité à moins de 100 lignes.
 23. `20_lobby_player_visibility.sql`
 24. `21_launch_map_insert_fix.sql`
 25. `22_private_diplomacy_messages.sql`
+26. `23_manawar_socle.sql`
 
 Dans Supabase SQL Editor :
 
@@ -50,3 +51,7 @@ Correctifs ponctuels :
   `Impossible d'enregistrer les territoires.`
 - `22_private_diplomacy_messages.sql` : à lancer pour remplacer le chat général
   par une messagerie diplomatique privée entre deux joueurs.
+- `23_manawar_socle.sql` : socle du mode de jeu Manawar (colonne `game_mode`,
+  tables `mw_*`, brouillard de guerre, fonctions d'adhésion et de lancement).
+  Obligatoire pour créer une campagne Manawar ; sans effet sur les campagnes
+  Warhammer existantes.

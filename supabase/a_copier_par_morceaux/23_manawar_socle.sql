@@ -113,6 +113,8 @@ create table if not exists public.mw_banners (
 );
 
 -- Reliques (posees sur une province ou portees par une banniere).
+-- FK en cascade : une relique ne survit pas a son emplacement, sans quoi la
+-- contrainte "toujours quelque part" bloquerait les suppressions en cascade.
 create table if not exists public.mw_relics (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references public.campaigns(id) on delete cascade,
@@ -124,8 +126,8 @@ create table if not exists public.mw_relics (
     special_type is null
     or special_type in ('grimoire', 'diamant', 'gemme', 'innommable')
   ),
-  territory_id uuid references public.territories(id) on delete set null,
-  banner_id uuid references public.mw_banners(id) on delete set null,
+  territory_id uuid references public.territories(id) on delete cascade,
+  banner_id uuid references public.mw_banners(id) on delete cascade,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (campaign_id, relic_number),

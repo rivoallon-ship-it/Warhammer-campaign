@@ -503,16 +503,16 @@ Pour compiler avec la configuration Supabase du projet, utiliser les variables V
 NEXT_PUBLIC_SUPABASE_URL="https://icfhmokcjkokgntrerwv.supabase.co" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_yJ-dAOAXhQsp-vlg_AVTsQ_vcwYsTJr" npm run build
 ```
 
-## Second mode de jeu « Chroniques du Vieux Royaume » (lot 0)
+## Second mode de jeu « Manawar » (lot 0)
 
-Un second mode de jeu est en préparation, adapté des règles du jeu par correspondance Nébula (2002) transposées en médiéval fantasy : conquête, gestion et diplomatie entièrement résolues par le serveur, brouillard de guerre, sept classes de personnages et victoire aux points à un tour final secret.
+Un second mode de jeu médiéval fantasy est en préparation, dans l'esprit des jeux par correspondance : conquête, gestion et diplomatie entièrement résolues par le serveur, brouillard de guerre, sept classes de personnages et victoire aux points à un tour final secret.
 
-- Lot 0 réalisé : spécification de game design complète dans `docs/NEBULA_MODE_SPEC.md` (univers, lexique de transposition, carte à graphe élagué, économie, savoirs, classes, combats, phases de résolution, liste canonique des ordres, écarts assumés, découpage en lots 1 à 5).
+- Lot 0 réalisé : spécification de game design complète dans `docs/MANAWAR_MODE_SPEC.md` (univers, lexique, carte à graphe élagué, économie, savoirs, classes, combats, phases de résolution, liste canonique des ordres, choix de conception, découpage en lots 1 à 5).
 - Le mode Warhammer existant n'est pas modifié ; le nouveau mode sera discriminé par une colonne `game_mode` sur `campaigns` (lot 1).
 
 ## À faire ensuite
 
-- Relire et amender `docs/NEBULA_MODE_SPEC.md`, puis lancer le lot 1 du mode « Chroniques du Vieux Royaume » (socle : `game_mode`, génération de carte, schéma `nb_*`, brouillard de guerre).
+- Relire et amender `docs/MANAWAR_MODE_SPEC.md`, puis lancer le lot 1 du mode « Manawar » (socle : `game_mode`, génération de carte, schéma `mw_*`, brouillard de guerre).
 - Continuer le Lot 21 : responsive, confirmations et états d'erreur.
 - Ajouter éventuellement le rafraîchissement temps réel du chat via Supabase Realtime.
 - Tester un tour complet avec plusieurs vrais comptes.
